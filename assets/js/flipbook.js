@@ -254,7 +254,7 @@
     if (pdfUrl) {
       const openPdf = document.createElement('a');
       openPdf.className = 'fb-header-btn fb-header-btn--primary';
-      openPdf.href = pdfUrl;
+      openPdf.href = document.body.dataset.pdfLink || pdfUrl;
       openPdf.textContent = 'Open PDF';
       actions.appendChild(openPdf);
     }

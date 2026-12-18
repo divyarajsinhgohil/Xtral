@@ -13,6 +13,7 @@ $dbFile = __DIR__ . '/xadmin/config/db.php';
 if (file_exists($dbFile)) {
     try {
         require_once $dbFile;
+        require_once __DIR__ . '/xadmin/includes/catalogue_links.php';
         $pdo = getDBConnection();
         $stmt = $pdo->query("
             SELECT id, name, pdf_filename, thumb_filename
@@ -30,6 +31,7 @@ if (file_exists($dbFile)) {
                 'id' => (int)$r['id'],
                 'category' => $r['name'],
                 'title' => $r['name'],
+                'slug' => xtral_catalogue_slug((int)$r['id']),
                 'url' => 'xadmin/uploads/catalogue/pdfs/' . rawurlencode($pFilename),
                 'thumb_url' => !empty($tFilename) ? catalogueImageUrl(
                     'xadmin/uploads/catalogue/pdfs/Thumb/' . rawurlencode($tFilename),
@@ -65,9 +67,14 @@ $isSingle = count($catalogues) === 1;
                 ? ' style="background-image:url(\'' . htmlspecialchars($c['thumb_url']) . '\');background-size:cover;background-position:center;"'
                 : '';
               $sizeText = !empty($c['size_mb']) ? ('PDF · ' . $c['size_mb'] . ' MB') : 'PDF Brochure';
+              // Short links: catalogue/<slug> (3D view) and catalogue/<slug>.pdf (download)
+              $viewHref = !empty($c['slug'])
+                ? 'catalogue/' . rawurlencode($c['slug'])
+                : 'catalogue-view?pdf=' . rawurlencode($c['url']) . '&title=' . rawurlencode($c['title']);
+              $pdfHref = !empty($c['slug']) ? 'catalogue/' . rawurlencode($c['slug']) . '.pdf' : $c['url'];
             ?>
             <div class="cat-mini-item">
-              <a href="catalogue-view?pdf=<?= rawurlencode($c['url']) ?>&title=<?= rawurlencode($c['title']) ?>" class="cat-mini-cover-link">
+              <a href="<?= htmlspecialchars($viewHref) ?>" class="cat-mini-cover-link">
                 <div class="cat-mini-cover"<?= $coverStyle ?>>
                   <?php if (empty($c['thumb_url'])): ?>
                     <div class="cat-mini-top">
@@ -83,8 +90,8 @@ $isSingle = count($catalogues) === 1;
                 <span class="cat-mini-size"><?= htmlspecialchars($sizeText) ?></span>
               </div>
               <div class="cat-mini-actions">
-                <a class="btn btn--gold btn--sm" href="catalogue-view?pdf=<?= rawurlencode($c['url']) ?>&title=<?= rawurlencode($c['title']) ?>"><i class="fa-solid fa-book-open"></i> Open 3D Lookbook</a>
-                <a class="btn btn--outline btn--sm" href="<?= htmlspecialchars($c['url']) ?>" download>PDF <span class="ar">↓</span></a>
+                <a class="btn btn--gold btn--sm" href="<?= htmlspecialchars($viewHref) ?>"><i class="fa-solid fa-book-open"></i> Open 3D Lookbook</a>
+                <a class="btn btn--outline btn--sm" href="<?= htmlspecialchars($pdfHref) ?>" download>PDF <span class="ar">↓</span></a>
               </div>
             </div>
           <?php endforeach; ?>

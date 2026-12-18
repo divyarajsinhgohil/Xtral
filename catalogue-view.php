@@ -19,6 +19,7 @@ if ($__docRoot !== '' && stripos($__frontDir, $__docRoot) === 0) {
 $siteBaseUrl = ($frontBasePath !== '' ? $frontBasePath : '') . '/';
 unset($__docRoot, $__frontDir, $frontBasePath);
 
+$slugParam  = trim($_GET['c'] ?? '');   // short link: /catalogue/<slug> (see .htaccess)
 $pdfParam   = trim($_GET['pdf'] ?? '');
 $titleParam = trim($_GET['title'] ?? 'X-Tral Look Book');
 $modeParam  = trim($_GET['mode'] ?? 'flipbook'); // 'flipbook' (default) or 'classic'
@@ -26,9 +27,51 @@ $modeParam  = trim($_GET['mode'] ?? 'flipbook'); // 'flipbook' (default) or 'cla
 $pdfDir = __DIR__ . '/xadmin/uploads/catalogue/pdfs/';
 $pdfSrc = '';
 $isValid = false;
+$pdfLink  = ''; // public PDF link for Download buttons: catalogue/<slug>.pdf
+$viewLink = ''; // public viewer link: catalogue/<slug>
+$slugNotFound = false;
+
+// 0. Short links. Resolve /catalogue/<slug>, and send old long
+//    ?pdf=...&title=... links on to their short /catalogue/<slug> address.
+if ($slugParam !== '' || $pdfParam !== '') {
+    $catalogue = null;
+    try {
+        require_once __DIR__ . '/xadmin/config/db.php';
+        require_once __DIR__ . '/xadmin/includes/catalogue_links.php';
+        if ($slugParam !== '') {
+            $catalogue = xtral_catalogue_find_by_slug($slugParam);
+        } elseif (strpos($pdfParam, '..') === false) {
+            $legacyPath = parse_url($pdfParam, PHP_URL_PATH) ?: $pdfParam;
+            $catalogue  = xtral_catalogue_find_by_filename(rawurldecode(basename($legacyPath)));
+            if ($catalogue && $catalogue['slug'] !== '') {
+                $to = $siteBaseUrl . 'catalogue/' . rawurlencode($catalogue['slug'])
+                    . ($modeParam === 'classic' ? '?mode=classic' : '');
+                header('Location: ' . $to, true, 302);
+                exit;
+            }
+        }
+    } catch (Throwable $e) {
+        $catalogue = null;
+    }
+
+    if ($catalogue) {
+        $catFile = xtral_catalogue_pdf_path($catalogue);
+        if (is_file($catFile)) {
+            $isValid    = true;
+            $pdfSrc     = 'xadmin/uploads/catalogue/pdfs/' . rawurlencode($catalogue['pdf_filename']) . '?v=' . filemtime($catFile);
+            $titleParam = $catalogue['name'];
+            $viewLink   = 'catalogue/' . rawurlencode($catalogue['slug']);
+            $pdfLink    = $viewLink . '.pdf';
+        }
+    }
+    if (!$isValid && $slugParam !== '') {
+        $slugNotFound = true;
+        http_response_code(404);
+    }
+}
 
 // 1. Check specified PDF parameter
-if (!empty($pdfParam) && strpos($pdfParam, '..') === false) {
+if (!$isValid && !empty($pdfParam) && strpos($pdfParam, '..') === false) {
     $parsedPath = parse_url($pdfParam, PHP_URL_PATH) ?: $pdfParam;
     $rawFilename = basename($parsedPath);
     $decodedFilename = rawurldecode($rawFilename);
@@ -51,7 +94,8 @@ if (!empty($pdfParam) && strpos($pdfParam, '..') === false) {
 }
 
 // 2. Fallback if no PDF param specified or not found: find first available catalogue PDF
-if (!$isValid) {
+//    (not for an unknown short link: that shows "Catalogue Not Found")
+if (!$isValid && !$slugNotFound) {
     $defaultFile1 = $pdfDir . 'X-Tral Catalogue.pdf';
     $defaultFile2 = __DIR__ . '/X_TRAL_CATALOGUE.pdf';
     if (is_file($defaultFile1)) {
@@ -97,6 +141,9 @@ if (!empty($pdfSrc)) {
 }
 
 $isClassicMode = ($modeParam === 'classic');
+if ($pdfLink === '') {
+    $pdfLink = $pdfSrc; // PDFs that are not in the admin catalogue list keep their direct link
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -120,7 +167,7 @@ $isClassicMode = ($modeParam === 'classic');
     , '/') . '/') ?>;
   </script>
 </head>
-<body class="flipbook-page-body" data-pdf-url="<?= htmlspecialchars($pdfSrc) ?>" data-pdf-title="<?= htmlspecialchars($titleParam) ?>" data-thumb-url="<?= htmlspecialchars($thumbSrc) ?>">
+<body class="flipbook-page-body" data-pdf-url="<?= htmlspecialchars($pdfSrc) ?>" data-pdf-link="<?= htmlspecialchars($pdfLink) ?>" data-pdf-title="<?= htmlspecialchars($titleParam) ?>" data-thumb-url="<?= htmlspecialchars($thumbSrc) ?>">
 
 
 <?php if (!$isValid): ?>
@@ -145,10 +192,10 @@ $isClassicMode = ($modeParam === 'classic');
       </div>
     </div>
     <div class="fb-header-actions">
-      <a href="catalogue-view?pdf=<?= rawurlencode($pdfParam ?: $pdfSrc) ?>&title=<?= rawurlencode($titleParam) ?>&mode=flipbook" class="fb-header-btn">
+      <a href="<?= $viewLink !== '' ? htmlspecialchars($viewLink) : 'catalogue-view?pdf=' . rawurlencode($pdfParam ?: $pdfSrc) . '&amp;title=' . rawurlencode($titleParam) . '&amp;mode=flipbook' ?>" class="fb-header-btn">
         <i class="fa-solid fa-book-open"></i> <span>3D Flipbook</span>
       </a>
-      <a href="<?= htmlspecialchars($pdfSrc) ?>" download class="fb-header-btn fb-header-btn--primary">
+      <a href="<?= htmlspecialchars($pdfLink) ?>" download class="fb-header-btn fb-header-btn--primary">
         <i class="fa-solid fa-download"></i> <span>Download</span>
       </a>
     </div>
@@ -198,7 +245,7 @@ $isClassicMode = ($modeParam === 'classic');
         <i class="fa-solid fa-arrow-up-from-bracket"></i>
         <span>Share</span>
       </button>
-      <a href="<?= htmlspecialchars($pdfSrc) ?>" download class="fb-header-btn fb-header-btn--primary" title="Download High-Resolution PDF">
+      <a href="<?= htmlspecialchars($pdfLink) ?>" download class="fb-header-btn fb-header-btn--primary" title="Download High-Resolution PDF">
         <i class="fa-solid fa-download"></i>
         <span>Download</span>
       </a>

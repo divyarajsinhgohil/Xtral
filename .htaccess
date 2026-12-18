@@ -21,6 +21,12 @@ RewriteRule ^ %1/products/%2? [R=301,L,NE]
 RewriteCond %{THE_REQUEST} ^[A-Z]{3,}\s(.*)/(?:qr\.php|qr)\?c=([^\s&]+) [NC]
 RewriteRule ^ %1/qr/%2? [R=301,L,NE]
 
+# 2d. Short catalogue links (hide the admin upload folder):
+#     /catalogue/x-tral-catalogue      -> 3D flipbook viewer
+#     /catalogue/x-tral-catalogue.pdf  -> the PDF file
+RewriteRule ^catalogue/([a-zA-Z0-9-]+)\.pdf$ catalogue-pdf.php?c=$1 [L,QSA]
+RewriteRule ^catalogue/([a-zA-Z0-9-]+)/?$ catalogue-view.php?c=$1 [L,QSA]
+
 # 3. External 301 Redirect: Strip .php from browser URL bar (e.g. /products.php -> /products)
 RewriteCond %{THE_REQUEST} ^[A-Z]{3,}\s([^.?]+)\.php(?:[?\s]) [NC]
 RewriteRule ^ %1 [R=301,L,NE]

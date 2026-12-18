@@ -9,6 +9,7 @@
  */
 require_once __DIR__ . '/config.php';
 require_once dirname(__DIR__, 2) . '/includes/catalogue_assets.php';
+require_once dirname(__DIR__, 2) . '/includes/catalogue_links.php';
 
 // Do not let a cached response replace the freshly server-rendered cover.
 header('Cache-Control: no-store, max-age=0');
@@ -31,6 +32,8 @@ try {
             'id' => (int) $row['id'],
             'category' => $row['name'],
             'title' => $row['name'],
+            // Short public links on the front: catalogue/<slug> and catalogue/<slug>.pdf
+            'slug' => xtral_catalogue_slug((int) $row['id']),
             'url' => uploadUrl($row['pdf_filename'], 'catalogue/pdfs'),
             'thumb_url' => catalogueImageUrl(
                 uploadUrl($row['thumb_filename'], 'catalogue/pdfs/Thumb'),

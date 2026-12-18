@@ -452,9 +452,14 @@
               ? ` style="background-image:url('${c.thumb_url}');background-size:cover;background-position:center;"`
               : '';
             const sizeText = c.size_mb ? `PDF · ${c.size_mb} MB` : 'PDF Brochure';
+            // Short links: catalogue/<slug> (3D view) and catalogue/<slug>.pdf (download)
+            const viewHref = c.slug
+              ? `catalogue/${encodeURIComponent(c.slug)}`
+              : `catalogue-view?pdf=${encodeURIComponent(c.url)}&title=${encodeURIComponent(c.title)}`;
+            const pdfHref = c.slug ? `catalogue/${encodeURIComponent(c.slug)}.pdf` : c.url;
             return `
             <div class="cat-mini-item">
-              <a href="catalogue-view?pdf=${encodeURIComponent(c.url)}&title=${encodeURIComponent(c.title)}" class="cat-mini-cover-link">
+              <a href="${viewHref}" class="cat-mini-cover-link">
                 <div class="cat-mini-cover"${coverStyle}>
                   ${c.thumb_url ? '' : `
                   <div class="cat-mini-top">
@@ -470,8 +475,8 @@
                 <span class="cat-mini-size">${sizeText}</span>
               </div>
               <div class="cat-mini-actions">
-                <a class="btn btn--gold btn--sm" href="catalogue-view?pdf=${encodeURIComponent(c.url)}&title=${encodeURIComponent(c.title)}"><i class="fa-solid fa-book-open"></i> Open 3D Lookbook</a>
-                <a class="btn btn--outline btn--sm" href="${c.url}" download>PDF <span class="ar">↓</span></a>
+                <a class="btn btn--gold btn--sm" href="${viewHref}"><i class="fa-solid fa-book-open"></i> Open 3D Lookbook</a>
+                <a class="btn btn--outline btn--sm" href="${pdfHref}" download>PDF <span class="ar">↓</span></a>
               </div>
             </div>`;
           }).join("");
